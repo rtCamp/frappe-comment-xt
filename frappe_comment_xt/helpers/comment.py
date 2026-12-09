@@ -21,12 +21,15 @@ def add_comments_in_timeline(doc, docinfo):
     if "frappe_comment_xt" not in frappe.get_installed_apps():
         return core_add_comments(doc, docinfo)
 
-    # divide comments into separate lists
+    # divide comments into separate lists, under the keys Frappe's add_comments sets
     docinfo.comments = []
-    docinfo.shared = []
+    docinfo.share_logs = []
+    # Frappe v16 releases before the share_logs rename read the share comments from `shared`
+    docinfo.shared = docinfo.share_logs
     docinfo.assignment_logs = []
     docinfo.attachment_logs = []
     docinfo.info_logs = []
+    docinfo.tag_logs = []
     docinfo.like_logs = []
     docinfo.workflow_logs = []
 
@@ -62,13 +65,15 @@ def add_comments_in_timeline(doc, docinfo):
                 c.content = frappe.utils.markdown(c.content)
                 docinfo.comments.append(c)
             case "Shared" | "Unshared":
-                docinfo.shared.append(c)
+                docinfo.share_logs.append(c)
             case "Assignment Completed" | "Assigned":
                 docinfo.assignment_logs.append(c)
             case "Attachment" | "Attachment Removed":
                 docinfo.attachment_logs.append(c)
             case "Info" | "Edit" | "Label":
                 docinfo.info_logs.append(c)
+            case "Tag" | "Tag Removed":
+                docinfo.tag_logs.append(c)
             case "Like":
                 docinfo.like_logs.append(c)
             case "Workflow":
