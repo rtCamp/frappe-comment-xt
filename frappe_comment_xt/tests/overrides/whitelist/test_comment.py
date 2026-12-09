@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import get_fullname
 
 from frappe_comment_xt.helpers.comment import filter_comments_by_visibility
 from frappe_comment_xt.overrides.whitelist.comment import (
@@ -54,6 +55,30 @@ class TestGetAllRepliesVisibility(IntegrationTestCase):
         reply_names = {r["name"] for replies_list in replies.values() for r in replies_list}
         self.assertIn(public_reply.name, reply_names)
         self.assertNotIn(private_reply.name, reply_names)
+
+
+class TestAddCommentAuthor(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        make_test_user(TEST_USER)
+        make_test_user(TEST_USER_2)
+        make_test_tag()
+
+    def test_author_is_the_session_user_not_the_request(self):
+        """A user cannot post a comment as someone else: the author comes from the session."""
+        with as_user(TEST_USER_2):
+            comment = add_comment_override(
+                reference_doctype="Tag",
+                reference_name=TEST_TAG,
+                content="hello",
+                comment_email=TEST_USER,
+                comment_by="Someone Else",
+            )
+
+        self.assertEqual(comment.owner, TEST_USER_2)
+        self.assertEqual(comment.comment_email, frappe.db.get_value("User", TEST_USER_2, "email"))
+        self.assertEqual(comment.comment_by, get_fullname(TEST_USER_2))
 
 
 class TestGetAllRepliesStructure(IntegrationTestCase):

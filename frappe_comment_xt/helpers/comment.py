@@ -136,15 +136,17 @@ def get_thread_participants(comment_id: str) -> set:
         filters={
             "custom_reply_to": comment_id,
         },
-        fields=["comment_email", "custom_mentions.user"],
+        fields=["owner", "custom_mentions.user"],
     )
 
+    # User IDs, for notifications: `owner` is the author's ID, `comment_email` their address
     mention_users = set()
-    mention_users.add(original_comment.comment_email)
+    mention_users.add(original_comment.owner)
     for comment in thread_comments:
-        mention_users.add(comment["comment_email"])
+        mention_users.add(comment["owner"])
         mention_users.add(comment["user"])
     mention_users.update(mention.user for mention in original_comment.custom_mentions)
     mention_users.discard(None)
+    mention_users.discard("Guest")
 
     return mention_users
