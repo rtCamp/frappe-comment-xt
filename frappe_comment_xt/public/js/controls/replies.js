@@ -58,7 +58,7 @@ function render_replies(
                             <div>
                               <div>
                                 <span class="text-muted">
-                                    ${frappe.avatar(reply.comment_email, "avatar-medium")}
+                                    ${frappe.avatar(reply.owner, "avatar-medium")}
                                     <span class="timeline-user">${
                                       reply.comment_by ===
                                       frappe.session.user_fullname
@@ -69,7 +69,7 @@ function render_replies(
                                 </span>
                               ${update_the_comment_visibility(
                                 frappe.session.user === "Administrator" ||
-                                  reply.comment_email === frappe.session.user
+                                  reply.owner === frappe.session.user
                                   ? reply.custom_visibility
                                   : null,
                               )}
@@ -122,7 +122,7 @@ function render_replies(
     if (
       frappe.model.can_delete("Comment") &&
       (frappe.session.user === "Administrator" ||
-        reply.comment_email === frappe.session.user)
+        reply.owner === frappe.session.user)
     ) {
       dropdownMenu.append(
         $("<a>")
@@ -140,7 +140,7 @@ function render_replies(
       );
 
     moreButton.append(dropdownMenu);
-    if (reply.comment_email === frappe.session.user) {
+    if (reply.owner === frappe.session.user) {
       actionButtons.append(editButton);
     }
     if (comment_level < REPLY_LEVEL_LIMIT) {
