@@ -7,13 +7,24 @@ from frappe import _
 from frappe.core.doctype.file.utils import extract_images_from_html
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.desk.form.document_follow import follow_document
-from frappe.utils import strip_html_tags
+from frappe.utils import get_fullname, strip_html_tags
 from frappe.utils.html_utils import clean_email_html
 
 from frappe_comment_xt.helpers.comment import filter_comments_by_visibility, get_mention_user, get_thread_participants
 
 if TYPE_CHECKING:
     from frappe.core.doctype.comment.comment import Comment
+
+
+def get_author_email(user: str) -> str | None:
+    """A comment author's `comment_email`: their address, as Frappe stores it.
+
+    Administrator and Guest keep their ID, as Frappe does. Everyone else gets `User.email`,
+    which from Frappe v17 is not their user ID.
+    """
+    if user in ("Administrator", "Guest"):
+        return user
+    return frappe.get_cached_value("User", user, "email")
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
@@ -26,7 +37,11 @@ def add_comment_override(
     custom_visibility: str = "Visible to everyone",
     custom_reply_to: str | None = None,
 ) -> Comment:
-    """Allow logged user with permission to read document to add a comment"""
+    """Allow logged user with permission to read document to add a comment
+
+    `comment_email` and `comment_by` are ignored: the author is the session user, as in
+    Frappe's own `add_comment`, so no one can post as someone else.
+    """
     reference_doc = frappe.get_doc(reference_doctype, reference_name)
     reference_doc.check_permission()
 
@@ -54,8 +69,8 @@ def add_comment_override(
             "comment_type": "Comment",
             "reference_doctype": reference_doctype,
             "reference_name": reference_name,
-            "comment_email": comment_email,
-            "comment_by": comment_by,
+            "comment_email": get_author_email(frappe.session.user),
+            "comment_by": get_fullname(frappe.session.user),
             "content": comment_content,
             "custom_visibility": custom_visibility,
             "custom_mentions": mentions,
