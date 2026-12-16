@@ -1,8 +1,11 @@
 """Visibility-mode coverage of filter_comments_by_visibility plus the timeline integration path through add_comments_in_timeline."""
 
+from unittest.mock import patch as mock_patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from frappe_comment_xt.helpers import comment as helper
 from frappe_comment_xt.helpers.comment import (
     add_comments_in_timeline,
     filter_comments_by_visibility,
@@ -214,3 +217,40 @@ class TestGetThreadParticipants(IntegrationTestCase):
         # Force comment_email NULL to simulate the missing-data path the helper guards against
         frappe.db.set_value("Comment", parent.name, "comment_email", None)
         self.assertNotIn(None, get_thread_participants(parent.name))
+
+
+class TestAddCommentsInTimelineFollowsCore(IntegrationTestCase):
+    """The override must keep the docinfo keys and the permission checks of core add_comments."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        make_test_user(TEST_USER)
+        make_test_tag()
+
+    def test_fills_every_docinfo_key_core_fills(self):
+        """Frappe renamed docinfo.shared to share_logs once; a copy kept the old key and the timeline crashed."""
+        make_test_comment(owner=TEST_USER, content="key check")
+        doc = frappe._dict(doctype="Tag", name=TEST_TAG)
+        core_docinfo = frappe._dict()
+        override_docinfo = frappe._dict()
+
+        # helper.core_add_comments is the real core; load.add_comments may already be the override
+        helper.core_add_comments(doc, core_docinfo)
+        add_comments_in_timeline(doc, override_docinfo)
+
+        self.assertEqual(set(override_docinfo), set(core_docinfo))
+
+    def test_honours_comment_permission_hooks(self):
+        """A comment type a has_permission hook refuses stays out, as Helpdesk needs for ticket notes."""
+        hidden = make_test_comment(owner=TEST_USER, content="internal note")
+        doc = frappe._dict(doctype="Tag", name=TEST_TAG)
+        docinfo = frappe._dict()
+
+        with mock_patch(
+            "frappe.core.doctype.comment.comment.has_controller_permissions",
+            side_effect=lambda probe, *args, **kwargs: probe.comment_type != "Comment",
+        ):
+            add_comments_in_timeline(doc, docinfo)
+
+        self.assertNotIn(hidden.name, {comment.name for comment in docinfo.comments})
