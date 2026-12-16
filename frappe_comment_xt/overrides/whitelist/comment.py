@@ -46,6 +46,10 @@ def add_comment_override(
                 frappe.PermissionError,
             )
 
+    # the request also sends these two; never trust them, or a user can post under another name
+    comment_email = frappe.session.user
+    comment_by = frappe.utils.get_fullname()
+
     comment = frappe.new_doc("Comment")
     mentions = get_mention_user(content)
     comment_content = extract_images_from_html(reference_doc, content, is_private=True)
