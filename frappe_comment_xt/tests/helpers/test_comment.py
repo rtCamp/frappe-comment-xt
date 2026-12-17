@@ -176,6 +176,26 @@ class TestAddCommentsInTimelineReplyFilter(IntegrationTestCase):
         self.assertNotIn(reply.name, timeline_names)
 
 
+class TestAddCommentsInTimelineShareLogs(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        make_test_user(TEST_USER)
+        make_test_tag()
+
+    def test_timeline_puts_share_entries_in_share_logs(self):
+        """Shared and Unshared entries land in docinfo.share_logs, the list Frappe's activity timeline reads."""
+        shared = make_test_comment(owner=TEST_USER, comment_type="Shared")
+        unshared = make_test_comment(owner=TEST_USER, comment_type="Unshared")
+
+        doc = frappe._dict(doctype="Tag", name=TEST_TAG)
+        docinfo = frappe._dict()
+        add_comments_in_timeline(doc, docinfo)
+
+        share_log_names = {c.name for c in docinfo.share_logs}
+        self.assertLessEqual({shared.name, unshared.name}, share_log_names)
+
+
 class TestGetThreadParticipants(IntegrationTestCase):
     @classmethod
     def setUpClass(cls):
