@@ -286,7 +286,7 @@ class TestAddCommentThreadNotifications(IntegrationTestCase):
                 comment_by="Someone Else",
             )
 
-        self.assertEqual(comment.comment_email, TEST_USER)
+        self.assertEqual(comment.comment_email, frappe.db.get_value("User", TEST_USER, "email"))
         self.assertEqual(comment.comment_by, frappe.utils.get_fullname(TEST_USER))
 
     def test_exception_in_notification_is_logged_and_swallowed(self):

@@ -16,6 +16,17 @@ if TYPE_CHECKING:
     from frappe.core.doctype.comment.comment import Comment
 
 
+def get_author_email(user: str) -> str | None:
+    """A comment author's `comment_email`: their address, as Frappe stores it.
+
+    Administrator and Guest keep their ID, as Frappe does. Everyone else gets `User.email`,
+    which from Frappe v17 is not their user ID.
+    """
+    if user in ("Administrator", "Guest"):
+        return user
+    return frappe.get_cached_value("User", user, "email")
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
 def add_comment_override(
     reference_doctype: str,
@@ -26,7 +37,11 @@ def add_comment_override(
     custom_visibility: str = "Visible to everyone",
     custom_reply_to: str | None = None,
 ) -> Comment:
-    """Allow logged user with permission to read document to add a comment"""
+    """Allow logged user with permission to read document to add a comment
+
+    `comment_email` and `comment_by` are ignored: the author is the session user, as in
+    Frappe's own `add_comment`, so no one can post as someone else.
+    """
     reference_doc = frappe.get_doc(reference_doctype, reference_name)
     reference_doc.check_permission()
 
@@ -47,7 +62,7 @@ def add_comment_override(
             )
 
     # the request also sends these two; never trust them, or a user can post under another name
-    comment_email = frappe.session.user
+    comment_email = get_author_email(frappe.session.user)
     comment_by = frappe.utils.get_fullname()
 
     comment = frappe.new_doc("Comment")
