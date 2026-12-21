@@ -275,6 +275,20 @@ class TestAddCommentThreadNotifications(IntegrationTestCase):
                 )
         mock_notify.assert_not_called()
 
+    def test_author_comes_from_session_not_request(self):
+        """comment_email and comment_by sent by the client are ignored, so no one posts under another name."""
+        with as_user(TEST_USER):
+            comment = add_comment_override(
+                reference_doctype="Tag",
+                reference_name=TEST_TAG,
+                content="spoof attempt",
+                comment_email=TEST_USER_2,
+                comment_by="Someone Else",
+            )
+
+        self.assertEqual(comment.comment_email, frappe.db.get_value("User", TEST_USER, "email"))
+        self.assertEqual(comment.comment_by, frappe.utils.get_fullname(TEST_USER))
+
     def test_exception_in_notification_is_logged_and_swallowed(self):
         """If the notification block raises, the error is caught via frappe.log_error and the comment insert still succeeds."""
         parent = make_test_comment(owner=TEST_USER, content="parent")

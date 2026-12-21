@@ -1,4 +1,5 @@
 import frappe
+from frappe.core.doctype.comment.comment import get_document_comments
 from frappe.desk.form.load import add_comments as core_add_comments  # rebound by monkey_patch.patch()
 from frappe.desk.notifications import extract_mentions
 
@@ -23,16 +24,17 @@ def add_comments_in_timeline(doc, docinfo):
 
     # divide comments into separate lists
     docinfo.comments = []
-    docinfo.shared = []
+    docinfo.share_logs = []
     docinfo.assignment_logs = []
     docinfo.attachment_logs = []
     docinfo.info_logs = []
     docinfo.like_logs = []
     docinfo.workflow_logs = []
 
-    # Get only parent comments
-    comments = frappe.get_all(
-        "Comment",
+    # Get only parent comments; get_document_comments applies the Comment has_permission hooks
+    comments = get_document_comments(
+        doc.doctype,
+        doc.name,
         fields=[
             "name",
             "owner",
@@ -47,11 +49,7 @@ def add_comments_in_timeline(doc, docinfo):
             "custom_visibility",
             "custom_reply_to",
         ],
-        filters={
-            "reference_doctype": doc.doctype,
-            "reference_name": doc.name,
-            "custom_reply_to": "",
-        },
+        extra_filters=[["custom_reply_to", "=", ""]],
     )
 
     filtered_comments = filter_comments_by_visibility(comments, frappe.session.user)
@@ -62,7 +60,7 @@ def add_comments_in_timeline(doc, docinfo):
                 c.content = frappe.utils.markdown(c.content)
                 docinfo.comments.append(c)
             case "Shared" | "Unshared":
-                docinfo.shared.append(c)
+                docinfo.share_logs.append(c)
             case "Assignment Completed" | "Assigned":
                 docinfo.assignment_logs.append(c)
             case "Attachment" | "Attachment Removed":
@@ -136,15 +134,17 @@ def get_thread_participants(comment_id: str) -> set:
         filters={
             "custom_reply_to": comment_id,
         },
-        fields=["comment_email", "custom_mentions.user"],
+        fields=["owner", "custom_mentions.user"],
     )
 
+    # User IDs, for notifications: `owner` is the author's ID, `comment_email` their address
     mention_users = set()
-    mention_users.add(original_comment.comment_email)
+    mention_users.add(original_comment.owner)
     for comment in thread_comments:
-        mention_users.add(comment["comment_email"])
+        mention_users.add(comment["owner"])
         mention_users.add(comment["user"])
     mention_users.update(mention.user for mention in original_comment.custom_mentions)
     mention_users.discard(None)
+    mention_users.discard("Guest")
 
     return mention_users
