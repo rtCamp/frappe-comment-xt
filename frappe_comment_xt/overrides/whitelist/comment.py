@@ -106,7 +106,11 @@ def add_comment_override(
                     participants.discard(mention["user"])
                 # Remove the current user from notification recipients
                 participants.discard(frappe.session.user)
-                enqueue_create_notification(list(participants), notification_doc)
+                if participants:
+                    # enqueue_create_notification matches User.email, not the user ID: without this,
+                    # any user whose ID is not their email (Administrator today, or everyone from v17) is skipped
+                    recipients = frappe.get_all("User", filters={"name": ["in", list(participants)]}, pluck="email")
+                    enqueue_create_notification(recipients, notification_doc)
     except Exception as e:
         frappe.log_error(
             "Error sending Comment Thread notification",

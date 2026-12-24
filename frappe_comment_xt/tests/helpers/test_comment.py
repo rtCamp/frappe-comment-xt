@@ -276,7 +276,31 @@ class TestAddCommentsInTimelineFollowsCore(IntegrationTestCase):
         helper.core_add_comments(doc, core_docinfo)
         add_comments_in_timeline(doc, override_docinfo)
 
-        self.assertEqual(set(override_docinfo), set(core_docinfo))
+        # a superset: an older Frappe without a key the override fills (tag_logs before v16.66) still passes
+        self.assertLessEqual(set(core_docinfo), set(override_docinfo))
+
+    def test_puts_tag_entries_in_tag_logs(self):
+        """Frappe 16.68 reads docinfo.tag_logs for the owners; without it every form failed to open."""
+        if "Tag" not in (frappe.get_meta("Comment").get_field("comment_type").options or "").split("\n"):
+            self.skipTest("This Frappe has no Tag comments")
+        added = make_test_comment(owner=TEST_USER, comment_type="Tag", content="urgent")
+        removed = make_test_comment(owner=TEST_USER, comment_type="Tag Removed", content="urgent")
+        doc = frappe._dict(doctype="Tag", name=TEST_TAG)
+        docinfo = frappe._dict()
+        add_comments_in_timeline(doc, docinfo)
+
+        self.assertLessEqual({added.name, removed.name}, {c.name for c in docinfo.tag_logs})
+
+    def test_comments_carry_published(self):
+        """Desk's Publish / Unpublish menu item reads `published` from each comment."""
+        published = make_test_comment(owner=TEST_USER, content="published check")
+        frappe.db.set_value("Comment", published.name, "published", 1)
+        doc = frappe._dict(doctype="Tag", name=TEST_TAG)
+        docinfo = frappe._dict()
+        add_comments_in_timeline(doc, docinfo)
+
+        row = next(c for c in docinfo.comments if c.name == published.name)
+        self.assertEqual(row.published, 1)
 
     def test_honours_comment_permission_hooks(self):
         """A comment type a has_permission hook refuses stays out, as Helpdesk needs for ticket notes."""
