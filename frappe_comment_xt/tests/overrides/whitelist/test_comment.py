@@ -227,6 +227,35 @@ class TestAddCommentThreadNotifications(IntegrationTestCase):
         self.assertIn(TEST_USER, recipients)
         self.assertIn(TEST_USER_3, recipients)
 
+    def test_recipients_are_emails_not_user_ids(self):
+        """Administrator's user ID is not its email; Frappe finds notification recipients by email."""
+        parent = make_test_comment(owner="Administrator", content="parent")
+        mock_notify = self._post_reply(parent.name)
+
+        recipients = set(mock_notify.call_args[0][0])
+        self.assertIn(frappe.db.get_value("User", "Administrator", "email"), recipients)
+        self.assertNotIn("Administrator", recipients)
+
+    def test_administrator_gets_the_thread_notification(self):
+        """End to end, without mocking: the reply creates a Notification Log for Administrator."""
+        parent = make_test_comment(owner="Administrator", content="parent")
+        with as_user(TEST_USER_2):
+            add_comment_override(
+                reference_doctype="Tag",
+                reference_name=TEST_TAG,
+                content="reply to admin",
+                comment_email=TEST_USER_2,
+                comment_by=TEST_USER_2,
+                custom_reply_to=parent.name,
+            )
+
+        self.assertTrue(
+            frappe.db.exists(
+                "Notification Log",
+                {"for_user": "Administrator", "from_user": TEST_USER_2, "document_name": TEST_TAG},
+            )
+        )
+
     def test_replier_excluded_from_recipients(self):
         """The user posting the reply is removed from the recipient list."""
         parent = make_test_comment(owner=TEST_USER, content="parent")

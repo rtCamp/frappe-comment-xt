@@ -28,6 +28,7 @@ def add_comments_in_timeline(doc, docinfo):
     docinfo.assignment_logs = []
     docinfo.attachment_logs = []
     docinfo.info_logs = []
+    docinfo.tag_logs = []
     docinfo.like_logs = []
     docinfo.workflow_logs = []
 
@@ -48,6 +49,7 @@ def add_comments_in_timeline(doc, docinfo):
             "reference_name",
             "custom_visibility",
             "custom_reply_to",
+            "published",
         ],
         extra_filters=[["custom_reply_to", "=", ""]],
     )
@@ -67,6 +69,8 @@ def add_comments_in_timeline(doc, docinfo):
                 docinfo.attachment_logs.append(c)
             case "Info" | "Edit" | "Label":
                 docinfo.info_logs.append(c)
+            case "Tag" | "Tag Removed":
+                docinfo.tag_logs.append(c)
             case "Like":
                 docinfo.like_logs.append(c)
             case "Workflow":
