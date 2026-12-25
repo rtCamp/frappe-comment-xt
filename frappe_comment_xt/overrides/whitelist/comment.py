@@ -52,7 +52,9 @@ def add_comment_override(
             ["reference_doctype", "reference_name"],
             as_dict=True,
         )
-        if not parent or (parent.reference_doctype, parent.reference_name) != (
+        if not parent:
+            frappe.throw(_("This comment was deleted. Reload to see the latest comments."))
+        if (parent.reference_doctype, parent.reference_name) != (
             reference_doctype,
             reference_name,
         ):
