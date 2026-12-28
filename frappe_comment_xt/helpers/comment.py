@@ -2,6 +2,7 @@ import frappe
 from frappe.core.doctype.comment.comment import get_document_comments
 from frappe.desk.form.load import add_comments as core_add_comments  # rebound by monkey_patch.patch()
 from frappe.desk.notifications import extract_mentions
+from frappe.desk.notifications import notify_mentions as core_notify_mentions  # rebound by monkey_patch.patch()
 
 
 def get_mention_user(content):
@@ -15,6 +16,26 @@ def get_mention_user(content):
         mention_users.append({"user": user})
 
     return mention_users
+
+
+def notify_visible_mentions(
+    ref_doctype, ref_name, content, source_doctype=None, source_name=None, previous_content=None
+):
+    """Core's mention notice, skipped for a private comment: it would send the text to the tagged users."""
+    if (
+        "frappe_comment_xt" in frappe.get_installed_apps()
+        and source_doctype == "Comment"
+        and frappe.db.get_value("Comment", source_name, "custom_visibility") == "Visible to only you"
+    ):
+        return
+    return core_notify_mentions(
+        ref_doctype,
+        ref_name,
+        content,
+        source_doctype=source_doctype,
+        source_name=source_name,
+        previous_content=previous_content,
+    )
 
 
 def add_comments_in_timeline(doc, docinfo):
